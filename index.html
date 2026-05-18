@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GBrain 深入浅出 — AI Agent 的外挂大脑</title>
+<style>
+  :root {
+    --bg: #fafaf9;
+    --bg-soft: #f5f5f4;
+    --bg-card: #ffffff;
+    --text: #1c1917;
+    --text-muted: #57534e;
+    --text-faint: #78716c;
+    --border: #e7e5e4;
+    --border-strong: #d6d3d1;
+    --accent: #0369a1;
+    --accent-soft: #e0f2fe;
+    --accent-deep: #075985;
+    --success: #15803d;
+    --success-soft: #f0fdf4;
+    --warn: #b45309;
+    --warn-soft: #fef3c7;
+    --insight: #6d28d9;
+    --insight-soft: #f5f3ff;
+    --code-bg: #f5f5f4;
+    --code-border: #e7e5e4;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+            "Hiragino Sans GB", "Microsoft YaHei", Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 16px;
+    line-height: 1.75;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Layout */
+  .layout {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+  @media (max-width: 960px) {
+    .layout { grid-template-columns: 1fr; }
+    .toc { display: none; }
+  }
+
+  /* Sidebar TOC */
+  .toc {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    padding: 32px 24px;
+    border-right: 1px solid var(--border);
+    background: var(--bg);
+    font-size: 14px;
+  }
+  .toc-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-faint);
+    margin-bottom: 16px;
+  }
+  .toc ol {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    counter-reset: ch;
+  }
+  .toc li {
+    counter-increment: ch;
+    margin-bottom: 4px;
+  }
+  .toc a {
+    display: block;
+    padding: 6px 10px;
+    text-decoration: none;
+    color: var(--text-muted);
+    border-radius: 6px;
+    border-left: 2px solid transparent;
+    line-height: 1.4;
+    transition: color 0.15s, background 0.15s, border-color 0.15s;
+  }
+  .toc a::before {
+    content: counter(ch, decimal-leading-zero);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-faint);
+    margin-right: 8px;
+  }
+  .toc a:hover {
+    color: var(--text);
+    background: var(--bg-soft);
+  }
+  .toc a.active {
+    color: var(--accent-deep);
+    background: var(--accent-soft);
+    border-left-color: var(--accent);
+    font-weight: 500;
+  }
+
+  /* Main */
+  main {
+    padding: 56px 64px 120px;
+    max-width: 820px;
+  }
+  @media (max-width: 720px) {
+    main { padding: 32px 20px 80px; }
+  }
+
+  /* Hero */
+  .hero {
+    margin-bottom: 80px;
+    padding-bottom: 40px;
+    border-bottom: 1px solid var(--border);
+  }
+  .hero .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+  .hero h1 {
+    font-size: 44px;
+    line-height: 1.15;
+    margin: 0 0 16px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .hero .subtitle {
+    font-size: 19px;
+    color: var(--text-muted);
+    line-height: 1.5;
+    max-width: 600px;
+    margin: 0 0 24px;
+  }
+  .hero .meta {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-faint);
+    margin-top: 24px;
+  }
+  .hero .meta span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .hero .meta span::before {
+    content: "";
+    display: inline-block;
+    width: 4px;
+    height: 4px;
+    background: var(--accent);
+    border-radius: 50%;
+  }
+
+  /* Sections */
+  section.chapter {
+    margin-bottom: 88px;
+    scroll-margin-top: 24px;
+  }
+  section.chapter h2 {
+    font-size: 30px;
+    line-height: 1.2;
+    margin: 0 0 8px;
+    letter-spacing: -0.015em;
+    font-weight: 700;
+  }
+  section.chapter .chapter-num {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+    margin-bottom: 8px;
+    display: block;
+  }
+  section.chapter .lede {
+    font-size: 18px;
+    color: var(--text-muted);
+    margin: 8px 0 32px;
+    line-height: 1.55;
+  }
+
+  h3 {
+    font-size: 20px;
+    margin: 36px 0 12px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  h4 {
+    font-size: 16px;
+    margin: 24px 0 8px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  p { margin: 0 0 16px; }
+  strong { font-weight: 600; color: var(--text); }
+  em { font-style: italic; }
+
+  a {
+    color: var(--accent);
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+    transition: border-color 0.15s;
+  }
+  a:hover { border-bottom-color: var(--accent); }
+
+  /* Code */
+  code {
+    font-family: var(--mono);
+    font-size: 0.88em;
+    background: var(--code-bg);
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid var(--code-border);
+    color: #831843;
+  }
+  pre {
+    font-family: var(--mono);
+    background: var(--code-bg);
+    border: 1px solid var(--code-border);
+    border-radius: 8px;
+    padding: 16px 20px;
+    overflow-x: auto;
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 16px 0 24px;
+  }
+  pre code {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--text);
+    font-size: inherit;
+  }
+
+  /* Callouts */
+  .callout {
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin: 24px 0;
+    border-left: 3px solid;
+  }
+  .callout .callout-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .callout p:last-child { margin-bottom: 0; }
+  .callout.insight {
+    background: var(--insight-soft);
+    border-color: var(--insight);
+  }
+  .callout.insight .callout-label { color: var(--insight); }
+  .callout.trap {
+    background: var(--warn-soft);
+    border-color: var(--warn);
+  }
+  .callout.trap .callout-label { color: var(--warn); }
+  .callout.aha {
+    background: var(--success-soft);
+    border-color: var(--success);
+  }
+  .callout.aha .callout-label { color: var(--success); }
+  .callout.info {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  .callout.info .callout-label { color: var(--accent-deep); }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0 24px;
+    font-size: 14px;
+  }
+  th, td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    background: var(--bg-soft);
+    font-weight: 600;
+    font-size: 13px;
+    border-bottom: 2px solid var(--border-strong);
+  }
+  tbody tr:hover { background: var(--bg-soft); }
+
+  ul, ol {
+    margin: 0 0 20px;
+    padding-left: 24px;
+  }
+  li { margin-bottom: 8px; }
+  li > ul, li > ol { margin-top: 8px; margin-bottom: 0; }
+
+  blockquote {
+    margin: 24px 0;
+    padding: 12px 24px;
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    color: var(--text);
+    font-style: italic;
+  }
+  blockquote p:last-child { margin-bottom: 0; }
+
+  /* Diagram */
+  .diagram {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin: 24px 0;
+  }
+  .diagram-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-bottom: 16px;
+  }
+  .diagram pre {
+    background: none;
+    border: none;
+    padding: 0;
+    margin: 0;
+    overflow-x: auto;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text);
+  }
+
+  /* Architecture box grid */
+  .arch-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin: 24px 0;
+  }
+  @media (max-width: 640px) {
+    .arch-grid { grid-template-columns: 1fr; }
+  }
+  .arch-box {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+  }
+  .arch-box .arch-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 0.1em;
+    margin-bottom: 8px;
+  }
+  .arch-box .arch-name {
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .arch-box .arch-tag {
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--text-faint);
+    margin-bottom: 12px;
+  }
+  .arch-box .arch-desc {
+    font-size: 14px;
+    color: var(--text-muted);
+    line-height: 1.55;
+  }
+
+  /* Comparison cards */
+  .compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin: 24px 0;
+  }
+  @media (max-width: 640px) {
+    .compare { grid-template-columns: 1fr; }
+  }
+  .compare-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+  }
+  .compare-card .compare-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .compare-card h4 {
+    margin: 0 0 12px;
+    font-size: 17px;
+  }
+  .compare-card ul {
+    margin: 0;
+    font-size: 14px;
+    color: var(--text-muted);
+  }
+
+  /* Trust tier visualization */
+  .trust-tiers {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 24px 0;
+  }
+  .trust-tier {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 18px;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 16px;
+    align-items: center;
+    font-size: 14px;
+  }
+  .trust-tier .tier-name {
+    font-family: var(--mono);
+    font-weight: 600;
+    color: var(--accent-deep);
+  }
+  .trust-tier .tier-desc { color: var(--text-muted); }
+  .trust-tier .tier-level {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 3px 10px;
+    background: var(--accent-soft);
+    color: var(--accent-deep);
+    border-radius: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  /* Footer */
+  footer {
+    margin-top: 120px;
+    padding-top: 32px;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+    color: var(--text-faint);
+    text-align: center;
+  }
+
+  /* Arrow */
+  .arrow-down {
+    text-align: center;
+    color: var(--text-faint);
+    font-family: var(--mono);
+    margin: 12px 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="layout">
+
+  <nav class="toc" aria-label="目录">
+    <div class="toc-title">章节导航</div>
+    <ol>
+      <li><a href="#ch1" class="active">为什么需要 GBrain</a></li>
+      <li><a href="#ch2">核心哲学</a></li>
+      <li><a href="#ch3">三件套架构</a></li>
+      <li><a href="#ch4">MCP 是什么</a></li>
+      <li><a href="#ch5">60+ 原子工具</a></li>
+      <li><a href="#ch6">Skill 和 Tool</a></li>
+      <li><a href="#ch7">一条语音的旅程</a></li>
+      <li><a href="#ch8">数据存在哪</a></li>
+      <li><a href="#ch9">CLI vs MCP</a></li>
+      <li><a href="#ch10">混淆陷阱</a></li>
+      <li><a href="#ch11">大局观</a></li>
+    </ol>
+  </nav>
+
+  <main>
+
+    <header class="hero">
+      <div class="eyebrow">A Tutorial Guide / 教学指南</div>
+      <h1>GBrain 深入浅出</h1>
+      <p class="subtitle">
+        不是给你看的笔记软件,是你 AI agent 用的脑子。一份从零到通透的教学指南。
+      </p>
+      <div class="meta">
+        <span>v0.35.7</span>
+        <span>by Garry Tan</span>
+        <span>11 章 · 约 25 分钟</span>
+        <span>面向:开发者 / agent 重度用户</span>
+      </div>
+    </header>
+
+    <!-- ============================== Chapter 1 ============================== -->
+    <section class="chapter" id="ch1">
+      <span class="chapter-num">CHAPTER 01</span>
+      <h2>为什么需要 GBrain</h2>
+      <p class="lede">先不讲它"是什么",讲它"为啥要存在"。理解了痛点,后面所有设计选择都自然。</p>
+
+      <h3>AI agent 的致命缺陷:健忘</h3>
+      <p>
+        到了 2026 年,Claude / GPT 已经够聪明 — 能写代码、做研究、办流程。
+        但所有 agent 都有同一个问题:<strong>每次对话结束,context 清零</strong>。
+      </p>
+      <ul>
+        <li>同一个问题问 100 次,它要重新"理解"100 次。</li>
+        <li>你前天告诉它"Bob 是 Acme CTO",今天它不记得。</li>
+        <li>每个对话都是新人入职第一天。</li>
+      </ul>
+      <p>
+        这不是模型问题,是<strong>架构问题</strong> — LLM 本质上是无状态的推理引擎,
+        想让它"长出记忆",必须给它<strong>外挂一个</strong>。
+      </p>
+
+      <h3>普通 RAG 不够用</h3>
+      <p>业界主流方案是 RAG — 向量搜索。但向量搜索只能回答"<em>语义相似</em>"的问题。答不了:</p>
+      <ul>
+        <li><strong>谁在 Acme 工作?</strong> → 需要<em>图谱</em>(关系网)</li>
+        <li><strong>Bob 这季度做了什么?</strong> → 需要<em>时间线</em></li>
+        <li><strong>我对 X 的看法对了多少?</strong> → 需要<em>立场建模</em></li>
+        <li><strong>哪些信息相互矛盾?</strong> → 需要<em>冲突检测</em></li>
+      </ul>
+
+      <div class="callout insight">
+        <div class="callout-label">Key Insight</div>
+        <p>
+          GBrain 的答案:<strong>不只是向量库,是一个"自布线知识图谱 + 时间线 +
+          立场系统"的完整记忆架构</strong>,专门为 agent 设计 — 而不是为人。
+        </p>
+      </div>
+
+      <h3>它不是 demo</h3>
+      <p>这是 Y Combinator CEO Garry Tan 自己日常用来跑 OpenClaw / Hermes agent 的工具。规模:</p>
+      <table>
+        <tbody>
+          <tr><td>页面数</td><td><strong>17,888</strong></td></tr>
+          <tr><td>追踪的人</td><td><strong>4,383</strong></td></tr>
+          <tr><td>追踪的公司</td><td><strong>723</strong></td></tr>
+          <tr><td>自动跑的 cron 任务</td><td><strong>21</strong></td></tr>
+          <tr><td>从 0 到生产用</td><td><strong>12 天</strong></td></tr>
+        </tbody>
+      </table>
+      <p>Garry 提到的人和事,大概率已经在 gbrain 里。</p>
+    </section>
+
+    <!-- ============================== Chapter 2 ============================== -->
+    <section class="chapter" id="ch2">
+      <span class="chapter-num">CHAPTER 02</span>
+      <h2>核心哲学:Code for data, LLM for judgment</h2>
+      <p class="lede">这一句话贯穿 gbrain 整个架构。理解它,后面每个设计都是必然。</p>
+
+      <p>翻译过来就是:<strong>脏活给代码,判断给 LLM</strong>。</p>
+
+      <table>
+        <thead>
+          <tr><th>该让代码干的</th><th>该让 LLM 干的</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>拉邮件、分页、去重</td><td>判断哪封邮件重要</td></tr>
+          <tr><td>切块、向量化</td><td>决定要不要写进脑子</td></tr>
+          <tr><td>抽 wikilink、建图边</td><td>判断 Bob 和 Acme 是什么关系</td></tr>
+          <tr><td>SQL 执行、事务提交</td><td>综合多个信息源回答问题</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout aha">
+        <div class="callout-label">Aha Moment</div>
+        <p>
+          <strong>LLM 又贵又不稳,只用在判断上。</strong> 任何能用代码确定性搞定的事,
+          绝不去调 LLM。这就是为什么 gbrain 在自布线知识图谱、wikilink 解析、
+          实体抽取上,<strong>零 LLM 调用</strong>。
+        </p>
+      </div>
+
+      <p>
+        这条哲学直接决定了 gbrain 的三层架构 — 你接下来就会看到。
+      </p>
+    </section>
+
+    <!-- ============================== Chapter 3 ============================== -->
+    <section class="chapter" id="ch3">
+      <span class="chapter-num">CHAPTER 03</span>
+      <h2>三件套架构</h2>
+      <p class="lede">GBrain 仓库给你 3 样东西。理解这 3 块各干啥,等于理解了整个项目。</p>
+
+      <div class="arch-grid">
+        <div class="arch-box">
+          <div class="arch-num">/ 01</div>
+          <div class="arch-name">Recipes</div>
+          <div class="arch-tag">8 个 / 确定性脚本</div>
+          <div class="arch-desc">
+            Node 脚本,deterministic 收集器。拉邮件、日历、会议、推特、电话录音。
+            cron 定时跑,输出 digest 文件。<strong>不调 LLM</strong>。
+          </div>
+        </div>
+        <div class="arch-box">
+          <div class="arch-num">/ 02</div>
+          <div class="arch-name">Skills</div>
+          <div class="arch-tag">50+ 个 / Markdown 剧本</div>
+          <div class="arch-desc">
+            给 LLM 读的英文 SOP。"收到会议转录怎么做"、"看到一个语音备忘录怎么分类"。
+            <strong>agent 读完照做</strong>。
+          </div>
+        </div>
+        <div class="arch-box">
+          <div class="arch-num">/ 03</div>
+          <div class="arch-name">MCP Server</div>
+          <div class="arch-tag">60+ 个 / 原子工具</div>
+          <div class="arch-desc">
+            真的能写数据库的函数。put_page / search / add_link / find_trajectory ...
+            <strong>通过 MCP 协议暴露</strong>给 agent。
+          </div>
+        </div>
+      </div>
+
+      <div class="diagram">
+        <div class="diagram-title">三层如何协同</div>
+<pre>
+   [白天]
+     你发邮件 / 开会 / 转推特 / 扔语音备忘录
+            │
+            ▼
+   [凌晨 2:00]  Recipes 触发
+     email-to-brain  ─► digests/2026-05-18.md
+     meeting-sync    ─► meetings/raw/2026-05-18.json
+            │
+            ▼
+   [凌晨 2:30]  Agent 触发 Skills
+     读 meeting-ingestion SKILL.md
+            │ 决定该怎么做
+            ▼
+   调 MCP Tools:
+     search / put_page / add_link / add_timeline_entry
+            │
+            ▼
+   ~/brain/  (markdown) + ~/.gbrain/  (PGLite)
+            │
+            ▼
+   [早上 9:00]  你问 agent
+     "Bob 最近在忙啥?"
+     → query → 答案 + 引用
+</pre>
+      </div>
+
+      <div class="callout info">
+        <div class="callout-label">心智模型</div>
+        <p>
+          <strong>Recipe 是机器人,Skill 是教程,Tool 是动作。</strong>
+          三者松耦合,各自独立迭代 — 改 skill 不用重启 server,加 recipe 不用动 tool。
+        </p>
+      </div>
+    </section>
+
+    <!-- ============================== Chapter 4 ============================== -->
+    <section class="chapter" id="ch4">
+      <span class="chapter-num">CHAPTER 04</span>
+      <h2>MCP 是什么</h2>
+      <p class="lede">MCP = Model Context Protocol。Anthropic 开放的协议,专门解决"LLM agent 怎么调函数"。</p>
+
+      <h3>类比理解</h3>
+      <table>
+        <tbody>
+          <tr><td><strong>HTTP</strong></td><td>解决浏览器 ↔ 服务器怎么对话</td></tr>
+          <tr><td><strong>LSP</strong></td><td>解决编辑器 ↔ 语言服务怎么对话</td></tr>
+          <tr><td><strong>MCP</strong></td><td>解决 <strong>agent ↔ 工具/数据源</strong>怎么对话</td></tr>
+        </tbody>
+      </table>
+
+      <h3>gbrain 启动 MCP server 长这样</h3>
+      <p>在 Claude Code 的配置里加一行:</p>
+<pre><code>{
+  "mcpServers": {
+    "gbrain": { "command": "gbrain", "args": ["serve"] }
+  }
+}</code></pre>
+
+      <p>启动时发生的事:</p>
+      <ol>
+        <li>Claude Code 看到配置 → fork 子进程跑 <code>gbrain serve</code></li>
+        <li>两边通过 <strong>stdin / stdout</strong> 用 JSON-RPC 通话</li>
+        <li>Claude Code 先问"你有哪些工具?" → gbrain 返回 60 个工具的列表 + 参数 schema</li>
+        <li>这些工具被命名为 <code>mcp__gbrain__put_page</code> / <code>mcp__gbrain__search</code> ... 塞进 Claude 的工具注册表</li>
+        <li>之后 agent 想用就用,像调函数一样</li>
+      </ol>
+
+      <h3>两种部署形态</h3>
+
+      <div class="compare">
+        <div class="compare-card">
+          <div class="compare-label">本地用</div>
+          <h4>stdio transport</h4>
+          <ul>
+            <li>命令: <code>gbrain serve</code></li>
+            <li>通信: 父子进程 stdin/stdout</li>
+            <li>零网络开销</li>
+            <li>适合 Claude Code / Cursor</li>
+            <li>父子信任,但仍走 dispatch 安全门</li>
+          </ul>
+        </div>
+        <div class="compare-card">
+          <div class="compare-label">远程用</div>
+          <h4>HTTP transport</h4>
+          <ul>
+            <li>命令: <code>gbrain serve --http</code></li>
+            <li>通信: TCP + OAuth 2.1</li>
+            <li>带 React 管理后台 <code>/admin</code></li>
+            <li>适合 ChatGPT / 云上 agent</li>
+            <li>scope 分级 + localOnly 拦截</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="callout insight">
+        <div class="callout-label">Key Insight</div>
+        <p>
+          <strong>Agent 看到的工具表完全一样</strong> — 它不知道也不关心连的是 stdio 还是 HTTP。
+          这就是 MCP 抽象的真正价值:<strong>协议统一,策略分离</strong>。
+        </p>
+      </div>
+
+      <h3>gbrain 在哪里"暴露"了 MCP</h3>
+      <p>整条链路只用 4 个文件:</p>
+<pre><code>gbrain serve                ← 用户命令
+  ↓
+src/cli.ts                  ← 路由
+  ↓
+src/commands/serve.ts       ← 进程生命周期
+  ↓
+src/mcp/server.ts           ← 真正的暴露点(80 行)
+  ↓
+src/core/operations.ts      ← 60+ 工具的真身</code></pre>
+
+      <p>
+        <code>src/mcp/server.ts</code> 全文 80 行,核心就两件事:
+        注册 <code>list_tools</code> handler、注册 <code>tools/call</code> handler。
+        中间 <code>dispatch.ts</code> 做参数校验 + scope 检查 + localOnly 拦截。
+      </p>
+    </section>
+
+    <!-- ============================== Chapter 5 ============================== -->
+    <section class="chapter" id="ch5">
+      <span class="chapter-num">CHAPTER 05</span>
+      <h2>60+ 原子工具有啥</h2>
+      <p class="lede">这是 agent 操作"脑子"的全部 API。可以理解为 gbrain 的 syscall 表。</p>
+
+      <h3>按用途分 9 大类</h3>
+
+      <table>
+        <thead>
+          <tr><th>类别</th><th>代表工具</th><th>说明</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>页面 CRUD</strong></td>
+            <td><code>get_page</code> <code>put_page</code> <code>delete_page</code> <code>list_pages</code></td>
+            <td>读写一页</td>
+          </tr>
+          <tr>
+            <td><strong>检索</strong></td>
+            <td><code>search</code> <code>query</code> <code>think</code></td>
+            <td>找东西、多跳综合</td>
+          </tr>
+          <tr>
+            <td><strong>图谱</strong></td>
+            <td><code>add_link</code> <code>get_backlinks</code> <code>traverse_graph</code></td>
+            <td>建/查实体关系</td>
+          </tr>
+          <tr>
+            <td><strong>时间线</strong></td>
+            <td><code>add_timeline_entry</code> <code>get_timeline</code></td>
+            <td>给某人/公司加时间线</td>
+          </tr>
+          <tr>
+            <td><strong>Takes &amp; Facts</strong></td>
+            <td><code>extract_facts</code> <code>takes_calibration</code></td>
+            <td>事实 + 立场,带预测对错评分</td>
+          </tr>
+          <tr>
+            <td><strong>知识洞察</strong></td>
+            <td><code>find_orphans</code> <code>find_experts</code> <code>find_contradictions</code> <code>find_trajectory</code></td>
+            <td>脑子级别的诊断</td>
+          </tr>
+          <tr>
+            <td><strong>任务队列</strong></td>
+            <td><code>submit_job</code> <code>pause_job</code> <code>replay_job</code></td>
+            <td>后台 Minions 任务</td>
+          </tr>
+          <tr>
+            <td><strong>代码导航</strong></td>
+            <td><code>code_def</code> <code>code_blast</code> <code>code_flow</code></td>
+            <td>LSP 级别的代码理解</td>
+          </tr>
+          <tr>
+            <td><strong>运维</strong></td>
+            <td><code>get_health</code> <code>run_doctor</code> <code>sync_brain</code></td>
+            <td>健康检查、同步</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>最常用 5 个</h3>
+      <p>掌握这 5 个,你就能看懂 90% 的 skill:</p>
+      <ol>
+        <li><code>put_page</code> — 写一页 markdown</li>
+        <li><code>search</code> — 混合检索</li>
+        <li><code>add_link</code> — 建实体关系</li>
+        <li><code>add_timeline_entry</code> — 加时间线</li>
+        <li><code>think</code> — 多跳综合</li>
+      </ol>
+
+      <h3>put_page 是 "god tool"</h3>
+      <p>
+        你调一次 <code>put_page</code> 写入 markdown,gbrain 自动:
+      </p>
+      <ul>
+        <li>切块、生成 embedding</li>
+        <li>从 <code>[Bob](people/bob)</code> 这种 wikilink 抽出实体关系</li>
+        <li>自动建 <code>attended</code> / <code>works_at</code> 等边</li>
+        <li>双向 backlink</li>
+        <li>抽 <code>## Facts</code> 块里的结构化事实</li>
+      </ul>
+      <p>
+        <strong>agent 只要 format 好 markdown,剩下的 gbrain 全自动。</strong>
+        这是它能在 BrainBench 上 P@5 49.1% 比纯向量 RAG 高 31 个点的根本原因。
+      </p>
+
+      <h3>Scope 三档安全模型</h3>
+      <div class="trust-tiers">
+        <div class="trust-tier">
+          <span class="tier-name">read</span>
+          <span class="tier-desc">查询类(get_*, search, find_*)</span>
+          <span class="tier-level">只读 OK</span>
+        </div>
+        <div class="trust-tier">
+          <span class="tier-name">write</span>
+          <span class="tier-desc">写入类(put_*, add_*, delete_*)</span>
+          <span class="tier-level">需写权限</span>
+        </div>
+        <div class="trust-tier">
+          <span class="tier-name">admin</span>
+          <span class="tier-desc">运维类(sync_brain, get_stats)</span>
+          <span class="tier-level">仅管理员</span>
+        </div>
+      </div>
+      <p>
+        OAuth client 可分级授权。同时还有 <strong>localOnly 标记</strong>:
+        <code>sync_brain</code> / <code>file_upload</code> / <code>purge_deleted_pages</code>
+        远程一律拒绝,只能本机 stdio 调。
+      </p>
+    </section>
+
+    <!-- ============================== Chapter 6 ============================== -->
+    <section class="chapter" id="ch6">
+      <span class="chapter-num">CHAPTER 06</span>
+      <h2>Skill 和 Tool 的关系</h2>
+      <p class="lede">这是整个 gbrain 设计最容易绕的地方,也是最值得搞透的地方。</p>
+
+      <h3>本质不同</h3>
+      <div class="compare">
+        <div class="compare-card">
+          <div class="compare-label">Skill</div>
+          <h4>给 LLM 读的剧本</h4>
+          <ul>
+            <li>格式: Markdown</li>
+            <li>不执行,纯文本</li>
+            <li>改了立刻生效</li>
+            <li>读完用 LLM 判断力照做</li>
+            <li>例: <code>voice-note-ingest/SKILL.md</code></li>
+          </ul>
+        </div>
+        <div class="compare-card">
+          <div class="compare-label">Tool</div>
+          <h4>真代码 / syscall</h4>
+          <ul>
+            <li>格式: TypeScript</li>
+            <li>有副作用,改 DB</li>
+            <li>改了要重启 server</li>
+            <li>有 schema 校验、scope</li>
+            <li>例: <code>add_link</code> in operations.ts</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>为什么分开?5 个原因</h3>
+
+      <h4>1. 本质不同</h4>
+      <p>Skill 是文字,tool 是代码。没法把 tool 塞成 markdown,也没必要把 skill 塞进 MCP。</p>
+
+      <h4>2. 信任边界不同</h4>
+      <p>Skill 读了也干不了坏事。Tool 能写脑子、上传文件,必须有 scope + 鉴权 + 审计。</p>
+
+      <h4>3. 运行位置不同</h4>
+      <p>Skill 在 agent 的 context 里。Tool 在 gbrain 进程里(持 DB 连接和 API key)。</p>
+
+      <h4>4. 更新节奏不同</h4>
+      <p>Skill 经常改(改 SOP),改完立刻生效。Tool 几乎不动(改 API 是 breaking change)。<strong>分开让两者各自迭代,不阻塞</strong>。</p>
+
+      <h4>5. 加载方式不同</h4>
+      <p>60 个 tool schema 短,MCP handshake 一次性列出。50 个 skill 一个就几 KB,<strong>必须按需加载</strong>(progressive disclosure)。</p>
+
+      <div class="callout insight">
+        <div class="callout-label">Unix 类比</div>
+        <p>
+          <strong>Tool = syscall(kernel),Skill = shell script。</strong>
+          你不会把 <code>tar</code> 编译进 kernel,也不会把 <code>read()</code> 写成 shell 脚本。
+          Gbrain 没发明这个分离,它只是把 Unix 早就证明对的事搬到 LLM agent 世界。
+        </p>
+      </div>
+
+      <h3>同一个能力的多重身份</h3>
+      <p>"query" 这一个动作,在 gbrain 里有 <strong>4 种存在形态</strong>:</p>
+<pre><code>skills/query/SKILL.md          ← Skill(剧本)
+                                  教 agent "查的时候要先 X 再 Y"
+
+gbrain query "Bob"             ← CLI 命令
+                                  人 / agent 在 shell 敲
+
+mcp__gbrain__query             ← MCP 工具
+                                  agent 在 MCP 协议里调
+
+operations.ts: name: 'query'   ← handler 代码
+                                  真正执行的函数</code></pre>
+      <p>
+        它们指向同一个能力,但形态完全不同。看到 "query" 时,先想清楚<strong>是哪一层的 query</strong>。
+      </p>
+    </section>
+
+    <!-- ============================== Chapter 7 ============================== -->
+    <section class="chapter" id="ch7">
+      <span class="chapter-num">CHAPTER 07</span>
+      <h2>一条语音的旅程</h2>
+      <p class="lede">前面是理论。这一章看一条真实的语音消息,怎么从你的麦克风走到 Bob 的人物页。</p>
+
+      <h3>场景</h3>
+      <blockquote>
+        <p>你给自己发了条语音:"Bob 跳槽去 Acme 当 CTO 了"。</p>
+      </blockquote>
+
+      <h3>第 1 步:Agent 触发 voice-note-ingest skill</h3>
+      <p>Agent 看到你发了语音消息,触发器匹配上这个 skill,把它的 markdown 加载进 context:</p>
+<pre><code>---
+name: voice-note-ingest
+triggers: ["voice note", "voice memo"]
+---
+
+## Iron Law
+The user's exact words are the insight. Never paraphrase.
+- ✓ "Bob 跳槽去 Acme 当 CTO 了"
+- ✗ "User noted personnel change at Acme"
+
+## Pipeline
+1. STORE       → Upload audio
+2. TRANSCRIBE  → Verbatim
+3. ROUTE       → Decision tree
+4. WRITE       → Preserve verbatim in block quote</code></pre>
+
+      <h3>第 2 步:Agent 读剧本,边读边调工具</h3>
+      <div class="diagram">
+        <div class="diagram-title">实际工具调用序列</div>
+<pre>
+[读 skill] Iron Law: exact words 是信号 → 不准 paraphrase
+[读 skill] 这是人事变动 → routes 到 people/
+
+[调 tool] file_upload(audio.m4a)
+          └─ 存原始语音
+
+[调 tool] get_page("people/bob")
+          └─ Bob 已有页面吗?有
+
+[调 tool] put_page("people/bob", markdown=...)
+          └─ 更新 Bob 的页面,markdown 长这样:
+
+              # Bob Smith
+
+              ## State
+              **Current role:** CTO at [Acme](companies/acme)
+                                [Source: voice note 2026-05-18]
+
+              ## User's Words (2026-05-18)
+              > Bob 跳槽去 Acme 当 CTO 了
+
+[gbrain 自动魔法]
+          └─ 从 markdown 抽出 [Acme](companies/acme) wikilink
+          └─ 自动调 add_link("people/bob", "companies/acme", "works_at")
+          └─ 自动建 backlink
+
+[调 tool] add_timeline_entry(
+            "people/bob",
+            "2026-05-18",
+            "加入 Acme 当 CTO"
+          )
+</pre>
+      </div>
+
+      <div class="callout aha">
+        <div class="callout-label">Aha Moment</div>
+        <p>
+          <strong>Agent 没有手动调 add_link。</strong> 它只是 format 好 markdown,
+          调了 put_page,然后 gbrain 内部的 auto-link 自动把 <code>[Acme](companies/acme)</code>
+          解析成图边。<em>这就是 put_page 是 "god tool" 的原因。</em>
+        </p>
+      </div>
+
+      <h3>第 3 步:夜里维护跑起来</h3>
+      <p>你睡了之后,21 个 cron 任务陆续触发:</p>
+      <ul>
+        <li><code>consolidate</code> — 如果 Bob 之前的页面说他在 X 工作,标记为 <code>valid_until=2026-05-18</code></li>
+        <li><code>citation-fixer</code> — 检查 voice note 引用是否完整</li>
+        <li><code>dream</code> — 跨页面综合洞察(比如发现 Acme 最近招了 3 个高管)</li>
+      </ul>
+
+      <h3>第 4 步:早上你问</h3>
+      <pre><code>你:    Bob 最近在干嘛?
+
+agent: 调 mcp__gbrain__query(q="Bob 最近在干嘛")
+       ↓
+gbrain query 内部:
+       1. LLM 改写成多个子查询
+       2. 向量 + BM25 + 图遍历(从 Bob 节点扩散)
+       3. backlink 加权
+       4. 综合答案
+
+回答:  Bob Smith 在 2026-05-18 加入 Acme 当 CTO。
+       之前他在 [Previous Company]...
+       [Source: voice note 2026-05-18]</code></pre>
+    </section>
+
+    <!-- ============================== Chapter 8 ============================== -->
+    <section class="chapter" id="ch8">
+      <span class="chapter-num">CHAPTER 08</span>
+      <h2>数据存在哪</h2>
+      <p class="lede">短答案:全部本地,在你机器上。</p>
+
+      <h3>两个目录</h3>
+
+      <h4>~/.gbrain/ — 数据库本体</h4>
+<pre><code>~/.gbrain/
+├── config.json          # 配置
+├── pglite/              # ← 真正的数据库(Postgres + pgvector,WASM)
+│   ├── base/
+│   ├── pg_wal/
+│   └── ...
+├── files/               # 上传的原始文件(audio / PDF)
+└── update-state.json</code></pre>
+
+      <p>
+        <strong>PGLite 是真正的 Postgres,编译成 WASM 跑在单进程里。</strong>
+        带 pgvector,向量搜索原生支持。零 server,启动 2 秒。
+      </p>
+
+      <h4>~/brain/ — Markdown 源</h4>
+<pre><code>~/brain/                 # 你自己的 git 仓库
+├── .git/
+├── people/
+│   ├── bob-smith.md
+│   └── alice-chen.md
+├── companies/
+│   └── acme.md
+├── concepts/
+├── meetings/
+└── voice-notes/</code></pre>
+
+      <h3>两者关系</h3>
+      <blockquote>
+        <p><strong>Markdown 是源真理,DB 是索引/派生数据。</strong></p>
+      </blockquote>
+
+      <ul>
+        <li>删 <code>~/.gbrain/</code> → 没事,<code>gbrain sync</code> 从 markdown 重建</li>
+        <li>删 <code>~/brain/</code> → 完蛋,markdown 才是真理</li>
+        <li><strong>只需备份 <code>~/brain/</code>(git push 即可)</strong></li>
+      </ul>
+
+      <h3>三种部署形态</h3>
+      <table>
+        <thead>
+          <tr><th>形态</th><th>DB 位置</th><th>适合</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>默认 PGLite</strong></td>
+            <td>本机 <code>~/.gbrain/pglite/</code></td>
+            <td>单机,断网可用,零运维</td>
+          </tr>
+          <tr>
+            <td><strong>Supabase</strong></td>
+            <td>云端 Postgres</td>
+            <td>多设备共享,$25/月</td>
+          </tr>
+          <tr>
+            <td><strong>自托管 Postgres</strong></td>
+            <td>自己服务器</td>
+            <td>团队脑子</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>隐私默认</h3>
+      <ul>
+        <li>gbrain 本身<strong>不上传任何东西</strong>到任何服务</li>
+        <li>唯一外发:embedding 时把文本块发 OpenAI(可换 Ollama / llama.cpp 全本地)</li>
+        <li>query 的 LLM expansion 发 Anthropic / OpenAI(可关)</li>
+      </ul>
+    </section>
+
+    <!-- ============================== Chapter 9 ============================== -->
+    <section class="chapter" id="ch9">
+      <span class="chapter-num">CHAPTER 09</span>
+      <h2>CLI vs MCP 怎么选</h2>
+      <p class="lede">两种通道,同一段代码。这章告诉你什么时候用哪个。</p>
+
+      <h3>它们其实是"同一段代码的两个入口"</h3>
+      <div class="diagram">
+        <div class="diagram-title">同源双入口</div>
+<pre>
+                 你写的 CLI 命令
+                       │ remote=false
+                       ▼
+            ┌──────────────────────┐
+            │  operations.ts        │
+            │  (60 个工具的真身)     │
+            └──────────────────────┘
+                  ▲          ▲
+                  │          │
+        remote=true        remote=true + OAuth
+                  │          │
+          ┌───────┴────┐  ┌──┴──────────────┐
+          │ stdio MCP   │  │ HTTP MCP        │
+          │ Claude Code │  │ ChatGPT         │
+          └─────────────┘  └─────────────────┘
+</pre>
+      </div>
+
+      <h3>三档信任度</h3>
+      <div class="trust-tiers">
+        <div class="trust-tier">
+          <span class="tier-name">gbrain call</span>
+          <span class="tier-desc">CLI 直调,你本人 / shell 脚本</span>
+          <span class="tier-level">remote=false</span>
+        </div>
+        <div class="trust-tier">
+          <span class="tier-name">gbrain serve</span>
+          <span class="tier-desc">stdio,Claude Code 等本地 agent</span>
+          <span class="tier-level">untrusted</span>
+        </div>
+        <div class="trust-tier">
+          <span class="tier-name">gbrain serve --http</span>
+          <span class="tier-desc">远程 OAuth 2.1</span>
+          <span class="tier-level">+ scope 校验</span>
+        </div>
+      </div>
+      <p>
+        <strong>注意</strong>:连本地 stdio 都被标成 <code>remote=true</code>,
+        gbrain 把 agent 当 untrusted 处理 — 这是有意的安全设计。
+      </p>
+
+      <h3>性能差距(可能比你想的大)</h3>
+      <table>
+        <thead>
+          <tr><th></th><th>CLI</th><th>MCP</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>单次耗时</td><td>300-700 ms</td><td>15-50 ms</td></tr>
+          <tr><td>启动开销</td><td>每次 fork 新进程</td><td>已存进程,零开销</td></tr>
+          <tr><td>DB 连接</td><td>每次重建</td><td>持续复用</td></tr>
+        </tbody>
+      </table>
+      <p>低频(每天几次)→ 没差。<strong>高频(每分钟几次)→ MCP 完胜</strong>。</p>
+
+      <h3>6 个真实场景</h3>
+      <table>
+        <thead>
+          <tr><th>场景</th><th>用啥</th><th>为啥</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>测 gbrain 装好没</td><td><strong>CLI</strong></td><td>一次性,人看输出</td></tr>
+          <tr><td>cron 每天同步</td><td><strong>CLI</strong></td><td>cron 只能跑 shell</td></tr>
+          <tr><td>Claude Code 查脑子</td><td><strong>MCP</strong></td><td>它是 MCP 客户端</td></tr>
+          <tr><td>Python 脚本里查</td><td><strong>CLI</strong>(subprocess)</td><td>写 MCP 客户端太麻烦</td></tr>
+          <tr><td>管道接 jq</td><td><strong>CLI</strong></td><td>Unix 哲学</td></tr>
+          <tr><td>OpenClaw 高频调</td><td><strong>MCP</strong></td><td>性能 + 安全</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout info">
+        <div class="callout-label">判断口诀</div>
+        <p>
+          <strong>人在用 → CLI。Agent 在用 → 能 MCP 就 MCP。脚本/cron → CLI。</strong>
+        </p>
+      </div>
+
+      <h3>朴素类比</h3>
+      <p>
+        <strong>CLI = USB,MCP = 雷电接口</strong>。两个都有,不冲突,各干各的。
+        日常充电插 USB,接外置显卡用雷电。
+      </p>
+    </section>
+
+    <!-- ============================== Chapter 10 ============================== -->
+    <section class="chapter" id="ch10">
+      <span class="chapter-num">CHAPTER 10</span>
+      <h2>常见混淆陷阱</h2>
+      <p class="lede">这套东西最大的难点不是单个概念,而是同一个名字在不同上下文戴不同帽子。</p>
+
+      <h3>陷阱 1: "gbrain" 是啥?</h3>
+      <table>
+        <thead>
+          <tr><th>你看到</th><th>实际指</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>gbrain</code> 命令</td><td>可执行二进制</td></tr>
+          <tr><td><code>gbrain query</code></td><td>CLI 模式</td></tr>
+          <tr><td><code>gbrain serve</code></td><td>MCP server 模式</td></tr>
+          <tr><td>gbrain 仓库</td><td>源代码</td></tr>
+          <tr><td>"我的 gbrain"</td><td>脑子数据(~/.gbrain + ~/brain)</td></tr>
+          <tr><td><code>mcp__gbrain__query</code></td><td>Claude Code 里的工具名</td></tr>
+        </tbody>
+      </table>
+
+      <h3>陷阱 2: "query" 是 skill 还是 tool 还是 CLI?</h3>
+      <p><strong>全是。</strong>同一个能力,4 层都有(见第 6 章)。</p>
+
+      <h3>陷阱 3: Skill 里写的 <code>gbrain xxx</code> 是 CLI 还是 MCP?</h3>
+      <div class="callout trap">
+        <div class="callout-label">Common Trap</div>
+        <p>
+          Skill markdown 里经常写 <code>gbrain search "..."</code>,看起来像 CLI。
+          <strong>但那只是给 LLM 的"提示"</strong> — agent 看完之后:
+        </p>
+        <ul>
+          <li>有 MCP 配置 → 翻译成调 <code>mcp__gbrain__search</code></li>
+          <li>只有 shell → 真的去敲 <code>gbrain search</code></li>
+          <li><strong>底下是同一段 handler,结果一样</strong></li>
+        </ul>
+      </div>
+
+      <h3>陷阱 4: Recipe vs Skill?</h3>
+      <table>
+        <thead>
+          <tr><th></th><th>Recipe</th><th>Skill</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>格式</td><td>Node 脚本</td><td>Markdown</td></tr>
+          <tr><td>谁执行</td><td>shell / cron</td><td>LLM 读着干</td></tr>
+          <tr><td>确定性</td><td>同输入同输出</td><td>LLM 有判断空间</td></tr>
+          <tr><td>类比</td><td>机器人</td><td>教程</td></tr>
+        </tbody>
+      </table>
+
+      <h3>陷阱 5: Tool 和 MCP 是同一个东西吗?</h3>
+      <p>
+        <strong>不是。</strong> Tool 是"货",MCP / CLI 是"运货方式"。
+        同一个 tool 可以走 MCP 通道,也可以走 CLI 通道,最终都跑到同一段 handler。
+      </p>
+    </section>
+
+    <!-- ============================== Chapter 11 ============================== -->
+    <section class="chapter" id="ch11">
+      <span class="chapter-num">CHAPTER 11</span>
+      <h2>大局观:GBrain 代表什么</h2>
+      <p class="lede">看完所有细节,回到一个更高的视角。</p>
+
+      <h3>它不只是"一个工具"</h3>
+      <p>GBrain 在押注一个具体的未来形态:</p>
+
+      <blockquote>
+        <p>
+          <strong>2026+ 的 agent 不是聊天机器人,
+          是一群有"记忆中间件 + 工作流模板"的自主程序,
+          在你的设备上 / 你的云上,24 小时帮你工作。</strong>
+        </p>
+      </blockquote>
+
+      <p>这意味着 3 个新基础设施会出现:</p>
+      <ol>
+        <li><strong>记忆作为基础设施</strong>(像数据库之于 web app)— gbrain 是早期产品形态</li>
+        <li><strong>MCP 成为 agent 的标准协议</strong> — gbrain 是 MCP 最佳实践之一</li>
+        <li><strong>Skill 作为 agent 的"软件包"</strong> — gbrain 50+ skill 是早期 npm registry</li>
+      </ol>
+
+      <h3>它跟其他方案的差异</h3>
+      <table>
+        <thead>
+          <tr>
+            <th></th>
+            <th>普通 RAG</th>
+            <th>LangChain</th>
+            <th><strong>GBrain</strong></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>检索</td>
+            <td>向量</td>
+            <td>向量+简单图</td>
+            <td><strong>向量+BM25+图+backlink+LLM</strong></td>
+          </tr>
+          <tr>
+            <td>实体关系</td>
+            <td>弱或无</td>
+            <td>手动建</td>
+            <td><strong>自动 wikilink,零 LLM</strong></td>
+          </tr>
+          <tr>
+            <td>时间线</td>
+            <td>无</td>
+            <td>无</td>
+            <td><strong>first-class</strong></td>
+          </tr>
+          <tr>
+            <td>立场/预测</td>
+            <td>无</td>
+            <td>无</td>
+            <td><strong>takes + calibration</strong></td>
+          </tr>
+          <tr>
+            <td>接口</td>
+            <td>API</td>
+            <td>Python 库</td>
+            <td><strong>CLI + MCP + Skill</strong></td>
+          </tr>
+          <tr>
+            <td>部署</td>
+            <td>SaaS</td>
+            <td>自己拼</td>
+            <td><strong>本地 PGLite 2 秒就绪</strong></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>最终一句话</h3>
+      <div class="callout aha">
+        <div class="callout-label">The Whole Thing</div>
+        <p>
+          <strong>GBrain = 一个为 AI agent 量身设计的本地优先记忆基础设施。</strong>
+        </p>
+        <p>
+          用确定性代码做脏活(Recipes),用 LLM 做判断(Skills),
+          通过 MCP / CLI 三种通道暴露给任何 agent 使用,
+          实现一个会<strong>自我维护、随时间变聪明</strong>的"外挂大脑"。
+        </p>
+        <p>
+          数据全在你本机,Markdown 是源真理,PGLite 是索引。
+        </p>
+        <p>
+          <strong>它不是给你看的笔记软件,是你 agent 用的脑子。</strong>
+        </p>
+      </div>
+
+      <h3>建议的下一步</h3>
+      <ol>
+        <li><strong>克隆 + 跑起来</strong>:<code>git clone github.com/garrytan/gbrain</code> → <code>bun install &amp;&amp; bun link</code> → <code>gbrain init</code></li>
+        <li><strong>建你自己的 brain repo</strong>:<code>mkdir ~/brain &amp;&amp; cd ~/brain &amp;&amp; git init</code></li>
+        <li><strong>挑一个 recipe 接</strong>:从 <code>email-to-brain</code> 开始最常用</li>
+        <li><strong>把 MCP 接到 Claude Code</strong>:配置 <code>mcpServers.gbrain</code></li>
+        <li><strong>问一句</strong>:"帮我把这条语音存到脑子里" — 看 agent 怎么走 skill + 调 tool</li>
+      </ol>
+    </section>
+
+    <footer>
+      <p>
+        基于与 Claude Code 的交互整理 · 2026-05-18 · 仓库:
+        <a href="https://github.com/garrytan/gbrain" target="_blank" rel="noopener">garrytan/gbrain</a>
+      </p>
+    </footer>
+
+  </main>
+</div>
+
+<script>
+  // TOC active section tracking
+  const sections = document.querySelectorAll('section.chapter');
+  const tocLinks = document.querySelectorAll('.toc a');
+
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const id = entry.target.id;
+        tocLinks.forEach(link => {
+          link.classList.toggle('active', link.getAttribute('href') === '#' + id);
+        });
+      }
+    });
+  }, {
+    rootMargin: '-20% 0px -70% 0px',
+    threshold: 0
+  });
+
+  sections.forEach(s => observer.observe(s));
+</script>
+
+</body>
+</html>
